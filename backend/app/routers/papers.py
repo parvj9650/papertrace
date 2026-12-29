@@ -74,8 +74,6 @@ def process(paper_id: str, data: bytes, user: str | None) -> None:
             return
         save_paper(paper_id, paper, data, user)
         report("ready", "", count)
-        first = [q["id"] for topic in load_paper(paper_id)["topics"] for q in topic["questions"]]
-        write_more_later(paper_id, "topics", first)  # the student is reading now, so get a second quiz ready
     except (PdfProblem, AiProblem, DatabaseProblem) as problem:
         report("failed", str(problem), count)
     except Exception:
