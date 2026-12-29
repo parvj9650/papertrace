@@ -20,6 +20,7 @@ type Screen = keyof typeof SCREENS
 const ACCOUNT = ['signin', 'signup', 'account']
 const paperInAddress = () => window.location.hash.slice(1)
 const openPaper = (paper: string) => { window.location.hash = paper }
+let lastPage = ''
 
 export default function App() {
   const [paper, setPaper] = useState(paperInAddress)
@@ -30,21 +31,34 @@ export default function App() {
 
   useEffect(() => {
     const update = () => {
-      setPaper(paperInAddress())
+      const next = paperInAddress()
+      setPaper((current) => {
+        if (next === 'terms' && current !== 'terms') lastPage = current
+        return next
+      })
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
 
-  if (paper === 'terms') return <><Header /><TermsView onDone={() => openPaper('')} /><TitleBlock cells={['Terms & conditions']} /></>
+  if (paper === 'terms') return <><Header termsOpen /><TermsView /><TitleBlock cells={['Terms & conditions']} /></>
   if (ACCOUNT.includes(paper)) return <><Header /><AccountView creating={paper === 'signup'} onDone={() => openPaper('')} /><TitleBlock cells={['Your account']} /></>
   if (!paper) return <><Header /><Home onReady={openPaper} /><TitleBlock cells={['Decode the boring']} /></>
   return <Paper key={paper} id={paper} /> // the key makes React start fresh when another paper is opened
 }
 
-function Header({ children }: { children?: React.ReactNode }) {
+function Header({ children, termsOpen = false }: { children?: React.ReactNode; termsOpen?: boolean }) {
   const name = account()?.name
+  const toggleTerms = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault()
+    if (termsOpen) {
+      openPaper(lastPage)
+    } else {
+      lastPage = paperInAddress()
+      openPaper('terms')
+    }
+  }
   return (
     <header>
       <a className="logo" href="#">
@@ -57,8 +71,25 @@ function Header({ children }: { children?: React.ReactNode }) {
       {children}
       <div className="side">
         {children && <a href="#">All papers</a>}
-        <a className="terms-link" href="#terms">Terms &amp; Conditions</a>
-        {name ? <a className="who" href="#account" title={`Signed in as ${name}`}>{name}</a> : <a href="#signin">Sign in</a>}
+        <a
+          className={termsOpen ? 'terms-link active' : 'terms-link'}
+          href={termsOpen ? `#${lastPage}` : '#terms'}
+          aria-pressed={termsOpen}
+          onClick={toggleTerms}
+        >
+          Terms &amp; Conditions
+        </a>
+        {name ? (
+          <a className="who" href="#account" title={`Signed in as ${name}`}>
+            <svg className="user-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+            </svg>
+            <span>{name}</span>
+          </a>
+        ) : (
+          <a href="#signin">Sign in</a>
+        )}
       </div>
     </header>
   )
