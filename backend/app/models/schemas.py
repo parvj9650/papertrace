@@ -49,7 +49,7 @@ class AiConcept(BaseModel):
     needs: list[str] = Field(description="Names of concepts from this list that must be understood first. Direct needs only")
     idea: str = Field(description="2 or 3 short sentences that teach the idea in simple words")
     example: str = Field(description="One small, concrete example")
-    questions: list[AiQuestion] = Field(min_length=2, max_length=2)
+    questions: list[AiQuestion] = Field(min_length=1, max_length=2)
 
 
 class AiQuestionSet(BaseModel):
