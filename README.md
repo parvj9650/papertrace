@@ -2,6 +2,8 @@
 
 Decode boring papers, one idea at a time. Made for NSUT CodeSolstice.
 
+**Try it live:** [https://papertraceai.onrender.com](https://papertraceai.onrender.com/) *(free hosting sleeps when idle, so the first load can take up to a minute to wake up)*
+
 Upload a research paper or lecture PDF and get:
 
 1. **A short brief** with the important topics and formulas, in simple words, each with its page number. You can print it.
