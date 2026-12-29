@@ -75,7 +75,7 @@ Free hosting deletes files at every restart, so the papers go into a free online
    - Root directory `frontend`
    - Build command `npm install && npm run build`
    - Publish directory `dist`
-   - Environment: `VITE_API_URL` (the address of the server from step 2, with no `/` at the end)
+   - Environment: `VITE_API_URL` (the address of the server from step 2, with no `/` at the end).
 4. **Google button:** add the address of the website to the Google client, as in [Sign in with Google](#sign-in-with-google).
 
 ## How it works
