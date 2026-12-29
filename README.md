@@ -38,7 +38,7 @@ Built for **undergraduates** reading their first research papers, **self-learner
 
 ### Step 1: Clone the repository
 ```powershell
-git clone <paste-repo-url-here>
+git clone https://github.com/parvj9650/papertrace
 cd papertrace
 ```
 
