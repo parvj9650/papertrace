@@ -21,7 +21,9 @@ log = logging.getLogger("papertrace")
 # Tried in this order when the model in backend/.env is busy, slow, or its free limit is used up. Both are free too.
 BACKUP_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 QUICK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash")  # for small jobs, where a student may be waiting
-MODEL_TIMEOUT = 25  # enough time to finish full structured JSON for a multi-page PDF without hanging
+MODEL_TIMEOUT = 25  # fast failover for small jobs and short PDFs
+LARGE_MODEL_TIMEOUT = 45  # extra time for larger PDFs so full structured JSON finishes cleanly
+MAX_MODEL_TIMEOUT = 50
 LIMIT_COOLDOWN = 300  # skip a rate-limited model for 5 minutes so the next user goes straight to a working one
 PAUSES = (0,)  # move across all models/providers without extra sleep
 
@@ -102,7 +104,7 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
     say(message) tells the student what is happening.
     """
     once = types.HttpRetryOptions(attempts=1)  # don't wait for a busy model, go to the next one
-    timeout = min(seconds, MODEL_TIMEOUT)
+    timeout = max(10, min(seconds, MAX_MODEL_TIMEOUT))
     keys = gemini_keys()
     models = list(dict.fromkeys(models or (setting("LLM_MODEL", "gemini-4-hydrogen"), *BACKUP_MODELS)))
     fallbacks = fallback_providers()
@@ -176,7 +178,10 @@ def extract_text_for_fallback(parts: list[dict]) -> str:
                 numbered = numbered[:MAX_FALLBACK_CHARS] + "\n\n[Remaining pages truncated to fit model limit.]"
             chunks.append(numbered)
         elif part.get("text"):
-            chunks.append(str(part["text"]))
+            text = str(part["text"])
+            if len(text) > MAX_FALLBACK_CHARS:
+                text = text[:MAX_FALLBACK_CHARS] + "\n\n[Remaining pages truncated to fit model limit.]"
+            chunks.append(text)
     return "\n\n".join(chunks)
 
 
