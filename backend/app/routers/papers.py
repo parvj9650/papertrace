@@ -20,6 +20,7 @@ MAX_BYTES = 20 * 1024 * 1024
 
 # What is happening to each upload: {paper id: {"state": ..., "message": ..., "pages": ...}}
 progress: dict[str, dict] = {}
+cancelled: set[str] = set()
 lock = threading.Lock()
 
 
@@ -35,26 +36,42 @@ def upload(file: UploadFile, background: BackgroundTasks, user: str | None = Dep
     if has_paper(paper_id):
         return {"id": paper_id, "state": "ready", "message": "", "pages": None}
     with lock:
+        cancelled.discard(paper_id)
         if progress.get(paper_id, {}).get("state") not in ("reading", "thinking"):
             progress[paper_id] = {"state": "reading", "message": "Reading the pages", "pages": None}
             background.add_task(process, paper_id, data, user)
     return {"id": paper_id, **progress[paper_id]}
 
 
+@router.post("/{paper_id}/cancel")
+def cancel_upload(paper_id: str):
+    with lock:
+        cancelled.add(paper_id)
+        progress.pop(paper_id, None)
+    return {"done": True}
+
+
 def process(paper_id: str, data: bytes, user: str | None) -> None:
     """Runs after the upload is answered: read the PDF, ask the AI, check its work, save."""
     def report(state, message, pages=None):
-        progress[paper_id] = {"state": state, "message": message, "pages": pages}
+        with lock:
+            if paper_id in cancelled:
+                return
+            progress[paper_id] = {"state": state, "message": message, "pages": pages}
 
     count = None
     try:
         pages = read_pdf(data)
         count = len(pages)
+        if paper_id in cancelled:
+            return
         if not setting("LLM_API_KEY"):
             words = sum(len(p.split()) for p in pages)
             return report("needs_key", f"I read all {count} pages, about {words:,} words. Finding the topics and formulas needs an AI key.", count)
         report("thinking", "Finding the important topics and formulas", count)
         paper = build_paper(read_with_ai(data, lambda message: report("thinking", message, count)), pages)
+        if paper_id in cancelled:
+            return
         save_paper(paper_id, paper, data, user)
         report("ready", "", count)
         first = [q["id"] for topic in load_paper(paper_id)["topics"] for q in topic["questions"]]
