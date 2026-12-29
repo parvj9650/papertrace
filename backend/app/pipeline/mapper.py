@@ -7,27 +7,34 @@ from app.pipeline.ai import LARGE_MODEL_TIMEOUT, MODEL_TIMEOUT, ask_ai
 from app.pipeline.explainer import find_page
 from app.pipeline.layout import clean_links, place
 
-TASK = """Read the attached PDF and return:
-1. topics: the 5 or 6 most important topics a student should take away, in the order the paper presents them.
+TASK = """Read the attached paper and return:
+1. topics: the 4 or 5 most important topics a student should take away, in the order the paper presents them.
    Together the summaries are a short brief of the whole paper. Give each topic one quiz question.
-2. formulas: up to 6 of the most important formulas, with the meaning of every symbol. Leave this empty if there are none.
-3. concepts: the 8 to 12 ideas a reader must understand. Include basic ideas that the paper uses but does not explain.
+2. formulas: up to 6 of the most important formulas, with the meaning of every symbol. Leave this empty if the paper has none.
+3. concepts: the 6 to 8 ideas a reader must understand. Include basic ideas that the paper uses but does not explain.
    For each, list the other concepts it directly needs. Never let two concepts need each other.
-   Give each concept two questions of its own.
+   Give each concept one quiz question of its own.
 Questions test understanding, not memory of the wording. Exactly one answer may be correct.
 Page numbers count from the first page of the PDF file, which is page 1."""
 
 
 LARGE_PDF_BYTES = 1_500_000  # above 1.5 MB, send extracted text instead of raw base64 PDF
 LARGE_PDF_PAGES = 10
-MAX_TEXT_CHARS = 80_000
+MAX_TEXT_CHARS = 45_000
+
+
+def clean_page_text(text: str) -> str:
+    """Drop repetitive archive footers and extra blank lines so the AI reads faster."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = [line for line in lines if not line.lower().startswith(("this content downloaded from", "all use subject to https://about.jstor.org"))]
+    return "\n".join(lines)
 
 
 def read_with_ai(pdf: bytes, say=lambda message: None, pages: list[str] | None = None) -> AiPaper:
     """Send the PDF (or extracted page text for large files) to the AI. say(message) reports progress."""
     is_large = len(pdf) >= LARGE_PDF_BYTES or (pages is not None and len(pages) > LARGE_PDF_PAGES)
     if is_large and pages:
-        numbered = "\n\n".join(f"--- Page {i} ---\n{text.strip()}" for i, text in enumerate(pages, 1))
+        numbered = "\n\n".join(f"--- Page {i} ---\n{clean_page_text(text)}" for i, text in enumerate(pages, 1))
         if len(numbered) > MAX_TEXT_CHARS:
             numbered = numbered[:MAX_TEXT_CHARS] + "\n\n[Remaining pages truncated to fit model limit.]"
         parts = [{"type": "text", "text": numbered}, {"type": "text", "text": TASK}]
