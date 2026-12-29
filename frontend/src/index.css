@@ -41,6 +41,8 @@ nav button[aria-current] { background: var(--white); color: var(--blue); font-we
 nav :focus-visible { outline-offset: -5px; }
 .side { display: flex; min-width: 0; margin-left: auto; }
 .side a { flex: none; display: flex; align-items: center; padding: 0.55rem clamp(0.85rem, 1.8vw, 1.45rem); }
+.side .terms-link { text-decoration: none; border-left: 1px solid var(--line); font-size: 0.92rem; white-space: nowrap; }
+.side .terms-link:hover { background: var(--mid); }
 .side a:last-child { border-left: 2px solid var(--white); text-decoration: none; }
 .side a:last-child:hover { background: var(--white); color: var(--blue); }
 .side .who { display: block; flex: 0 1 auto; max-width: clamp(6.5rem, 16vw, 13.5rem); align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -280,6 +282,19 @@ a.page:hover { background: var(--blue); color: var(--white); }
 .react-flow .react-flow__handle-right { right: 0; }
 .again { margin: 0.6rem 0 0.9rem; padding-left: 1.25rem; list-style: square; }
 
+/* terms & conditions */
+.terms { max-width: min(50rem, calc(100% - 1.5rem)); }
+.terms-lead { margin-top: 0.6rem; color: var(--soft); }
+.terms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.35rem; }
+.terms-box { padding: 1rem 1.15rem; border: 2px solid var(--blue); background: var(--paper); }
+.terms-box.no { border-color: var(--red); background: var(--blush); }
+.terms-box h2 { font-size: 1.15rem; color: var(--blue); }
+.terms-box.no h2 { color: var(--red); }
+.terms-box ul { margin-top: 0.65rem; padding-left: 1.15rem; list-style: square; display: grid; gap: 0.45rem; color: var(--ink); }
+.terms-note { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.terms-note h2 { font-size: 1.15rem; color: var(--blue); }
+.terms-note p { margin-top: 0.4rem; color: var(--ink); }
+
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 5s; }
   .stack .marker, .stack .hand { animation: none; }
@@ -319,7 +334,8 @@ a.page:hover { background: var(--blue); color: var(--white); }
 @media (max-width: 700px) {
   #root { min-height: calc(100dvh - 12px); margin: 6px; }
   .logo { padding: 0.5rem 0.8rem; }
-  .side a { padding: 0.5rem 0.8rem; }
+  .side a { padding: 0.5rem 0.65rem; }
+  .side .terms-link { font-size: 0.82rem; }
   .side .who { max-width: 6.5rem; }
   .papers li > a, .papers li > p { padding: 0.65rem 0.8rem; }
   .papers li button { padding: 0.55rem 0.8rem; }
@@ -350,6 +366,7 @@ a.page:hover { background: var(--blue); color: var(--white); }
   .strengths li { grid-template-columns: 1fr auto; gap: 0.35rem 0.9rem; }
   .strengths li > :first-child { grid-column: 1 / -1; }
   .answers details > p { margin-left: 0; }
+  .terms-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
   .primary, .secondary { width: 100%; text-align: center; }
