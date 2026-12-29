@@ -19,7 +19,7 @@ log = logging.getLogger("papertrace")
 # Tried in this order when the model in backend/.env is busy, slow, or its free limit is used up. Both are free too.
 BACKUP_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 QUICK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash")  # for small jobs, where a student may be waiting
-MODEL_TIMEOUT = 15  # seconds to wait on one model before moving straight to the next one
+MODEL_TIMEOUT = 25  # enough time to finish full structured JSON for a multi-page PDF without hanging
 PAUSES = (0,)  # move across all models/providers without extra sleep
 
 # Optional free OpenAI-compatible fallback providers (no extra pip packages needed).
@@ -67,7 +67,7 @@ def fallback_providers() -> list[tuple[str, str, str, str, bool]]:
 
 
 def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, seconds=MODEL_TIMEOUT, say=lambda message: None) -> Shape:
-    """Try each configured AI model one at a time, moving to the next after 15 seconds if it fails or stalls.
+    """Try each configured AI model one at a time, moving on quickly if a model fails or stalls.
 
     Order: Gemini keys/models -> Groq -> OpenRouter.
     say(message) tells the student what is happening.
@@ -116,7 +116,7 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
             log.warning("%s was written by %s (%s)", shape.__name__, name, model)
             return reply
         except ValidationError as problem:
-            log.warning("%s (%s): reply did not fit the format, %s problems", name, model, problem.error_count())
+            log.warning("%s (%s): reply did not fit the format, %s problems: %s", name, model, problem.error_count(), problem.errors()[:3])
             message = INCOMPLETE
         except Exception as problem:
             log.warning("%s (%s): %s, %s", name, model, type(problem).__name__, str(problem).replace(key or "-", "***")[:400])
@@ -163,20 +163,69 @@ def extract_json_object(raw: str) -> str:
     return text[start : end + 1] if start != -1 and end > start else text
 
 
+def inline_refs(schema: dict) -> dict:
+    """Inline $defs/$ref so OpenAI-compatible models see exact field names and list lengths directly."""
+    defs = schema.get("$defs", {})
+
+    def resolve(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                name = node["$ref"].rsplit("/", 1)[-1]
+                return resolve(defs.get(name, {}))
+            return {k: resolve(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [resolve(v) for v in node]
+        return node
+
+    return resolve(schema)
+
+
+def repair_fallback_data(data):
+    """Trim harmless list-length overshoots or nulls from free models before strict Pydantic validation."""
+    if not isinstance(data, dict):
+        return data
+    if "formulas" in data and data["formulas"] is None:
+        data["formulas"] = []
+    if isinstance(data.get("topics"), list):
+        data["topics"] = data["topics"][:8]
+        for topic in data["topics"]:
+            if isinstance(topic, dict) and isinstance(topic.get("question"), dict):
+                q = topic["question"]
+                if isinstance(q.get("wrong"), list):
+                    q["wrong"] = q["wrong"][:3]
+    if isinstance(data.get("formulas"), list):
+        data["formulas"] = data["formulas"][:8]
+        for formula in data["formulas"]:
+            if isinstance(formula, dict) and isinstance(formula.get("symbols"), list):
+                formula["symbols"] = formula["symbols"][:10]
+    if isinstance(data.get("concepts"), list):
+        data["concepts"] = data["concepts"][:15]
+        for concept in data["concepts"]:
+            if isinstance(concept, dict) and isinstance(concept.get("questions"), list):
+                concept["questions"] = concept["questions"][:2]
+                for q in concept["questions"]:
+                    if isinstance(q, dict) and isinstance(q.get("wrong"), list):
+                        q["wrong"] = q["wrong"][:3]
+    return data
+
+
 def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], parts: list[dict], seconds: int, force_json: bool = True) -> Shape:
     """Call Groq, OpenRouter, or any OpenAI-compatible chat-completions API using stdlib urllib."""
     user_text = extract_text_for_fallback(parts)
     if not user_text.strip():
         raise ValueError("No text input available for fallback AI provider.")
-    schema_json = json.dumps(without_limits(shape.model_json_schema()))
+    schema_json = json.dumps(inline_refs(shape.model_json_schema()))
     system_prompt = (
         f"{RULES}\n\n"
-        "Respond with ONLY a valid JSON object matching this JSON schema (no markdown fences, no extra text):\n"
+        "Respond with ONLY one valid JSON object matching this exact JSON schema (no markdown fences, no extra text). "
+        "Follow every required field and exact array length (for example, 'wrong' must have exactly 3 distinct wrong answers, "
+        "and each concept's 'questions' list must have exactly 2 questions):\n"
         f"{schema_json}"
     )
     payload: dict = {
         "model": model,
         "temperature": 0.2,
+        "max_tokens": 8192,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_text},
@@ -203,7 +252,8 @@ def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], pa
         setattr(err, "status_code", problem.code)
         raise err from problem
     raw = data.get("choices", [{}])[0].get("message", {}).get("content") or ""
-    return shape.model_validate_json(extract_json_object(raw))
+    parsed = json.loads(extract_json_object(raw))
+    return shape.model_validate(repair_fallback_data(parsed))
 
 
 def without_limits(schema):
