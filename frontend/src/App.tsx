@@ -8,6 +8,7 @@ import { MapPanel } from './components/MapPanel'
 import { Loading, Problem } from './components/Messages'
 import { QuizPanel, type Quiz } from './components/QuizPanel'
 import { RecordView } from './components/RecordView'
+import { TermsView } from './components/TermsView'
 import { isRight, rememberPaper, rememberSeen, saveQuiz, seenIn, sync, type GivenAnswer } from './record'
 import { account, useChanges } from './session'
 import type { Answer, Brief } from './types/papertrace'
@@ -36,6 +37,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', update)
   }, [])
 
+  if (paper === 'terms') return <><Header /><TermsView onDone={() => openPaper('')} /><TitleBlock cells={['Terms & conditions']} /></>
   if (ACCOUNT.includes(paper)) return <><Header /><AccountView creating={paper === 'signup'} onDone={() => openPaper('')} /><TitleBlock cells={['Your account']} /></>
   if (!paper) return <><Header /><Home onReady={openPaper} /><TitleBlock cells={['Decode the boring']} /></>
   return <Paper key={paper} id={paper} /> // the key makes React start fresh when another paper is opened
@@ -55,6 +57,7 @@ function Header({ children }: { children?: React.ReactNode }) {
       {children}
       <div className="side">
         {children && <a href="#">All papers</a>}
+        <a className="terms-link" href="#terms">Terms &amp; Conditions</a>
         {name ? <a className="who" href="#account" title={`Signed in as ${name}`}>{name}</a> : <a href="#signin">Sign in</a>}
       </div>
     </header>
