@@ -1,6 +1,6 @@
 // The first screen: choose a PDF and watch it being read, or open a paper from before.
 import { useEffect, useRef, useState } from 'react'
-import { getProgress, uploadPdf } from '../api/client'
+import { cancelUpload, getProgress, uploadPdf } from '../api/client'
 import { allPapers, sync, syncProblem } from '../record'
 import { account, nameSignedOut } from '../session'
 import type { Progress } from '../types/papertrace'
@@ -16,6 +16,8 @@ export function Home({ onReady }: { onReady: (paper: string) => void }) {
   const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const failures = useRef(0)
+  const job = useRef(0)
+  const controller = useRef<AbortController | null>(null)
   const papers = allPapers()
   const signedOut = nameSignedOut()
   const busy = progress?.state === 'reading' || progress?.state === 'thinking'
@@ -25,11 +27,14 @@ export function Home({ onReady }: { onReady: (paper: string) => void }) {
   useEffect(() => {
     if (progress?.state === 'ready') onReady(progress.id)
     if (!progress?.id || !busy) return
+    const current = job.current
     const timer = setTimeout(() => {
       getProgress(progress.id).then((next) => {
+        if (job.current !== current) return
         failures.current = 0
         setProgress(next)
       }).catch((error: Error) => {
+        if (job.current !== current) return
         failures.current += 1
         if (failures.current < TRIES) setProgress({ ...progress })
         else fail(error)
@@ -39,16 +44,32 @@ export function Home({ onReady }: { onReady: (paper: string) => void }) {
   }, [progress, busy, onReady])
 
   function fail(error: Error) {
+    if (error.name === 'AbortError') return
     setProgress(null)
     setProblem(error.message)
   }
 
+  function cancel() {
+    job.current += 1
+    controller.current?.abort()
+    controller.current = null
+    if (progress?.id) cancelUpload(progress.id).catch(() => {})
+    failures.current = 0
+    setProgress(null)
+    setProblem('')
+  }
+
   function send(file: File | undefined) {
     if (!file || busy) return
+    const current = ++job.current
+    const abort = new AbortController()
+    controller.current = abort
     failures.current = 0
     setProblem('')
     setProgress({ id: '', state: 'reading', message: 'Uploading your PDF', pages: null })
-    uploadPdf(file).then(setProgress).catch(fail)
+    uploadPdf(file, abort.signal)
+      .then((next) => { if (job.current === current) setProgress(next) })
+      .catch((error: Error) => { if (job.current === current) fail(error) })
   }
 
   return (
@@ -64,11 +85,14 @@ export function Home({ onReady }: { onReady: (paper: string) => void }) {
           onDrop={(e) => { e.preventDefault(); setDragging(false); send(e.dataTransfer.files[0]) }}
         >
           {busy ? (
-            <Loading
-              key={progress.pages ? 'thinking' : 'reading'}
-              text={progress.message}
-              slow={progress.pages ? `All ${progress.pages} pages are read. Writing your brief takes a minute or two, or longer when the AI is busy.` : 'The server may be waking up. This can take about a minute.'}
-            />
+            <>
+              <Loading
+                key={progress.pages ? 'thinking' : 'reading'}
+                text={progress.message}
+                slow={progress.pages ? `All ${progress.pages} pages are read. Building your brief and concept map.` : 'Getting things ready. This can take a moment.'}
+              />
+              <button type="button" className="secondary" onClick={cancel}>Cancel</button>
+            </>
           ) : (
             <>
               <h2>Drop your PDF here</h2>
