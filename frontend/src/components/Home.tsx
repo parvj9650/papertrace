@@ -1,6 +1,6 @@
 // The first screen: choose a PDF and watch it being read, or open a paper from before.
 import { useEffect, useRef, useState } from 'react'
-import { cancelUpload, getProgress, uploadPdf } from '../api/client'
+import { cancelUpload, getProgress, uploadPdf, warmUp } from '../api/client'
 import { allPapers, sync, syncProblem } from '../record'
 import { account, nameSignedOut } from '../session'
 import type { Progress } from '../types/papertrace'
@@ -22,6 +22,9 @@ export function Home({ onReady }: { onReady: (paper: string) => void }) {
   const signedOut = nameSignedOut()
   const busy = progress?.state === 'reading' || progress?.state === 'thinking'
   const message = problem || (progress?.state === 'failed' ? progress.message : '')
+
+  // Quietly wake the backend as soon as the homepage opens.
+  useEffect(() => { warmUp() }, [])
 
   // Ask the server every 1.5 seconds how it is going.
   useEffect(() => {
