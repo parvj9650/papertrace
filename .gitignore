@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Secrets & local runtime data
+.env
+backend/.env
+# The database with saved papers and accounts stays on this computer. Only the demo paper goes online.
+backend/data/*
+!backend/data/demo/
+
+# Only for my laptop
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
