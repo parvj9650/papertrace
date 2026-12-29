@@ -22,8 +22,8 @@ log = logging.getLogger("papertrace")
 BACKUP_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 QUICK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash")  # for small jobs, where a student may be waiting
 MODEL_TIMEOUT = 25  # fast failover for small jobs and short PDFs
-LARGE_MODEL_TIMEOUT = 45  # extra time for larger PDFs so full structured JSON finishes cleanly
-MAX_MODEL_TIMEOUT = 50
+LARGE_MODEL_TIMEOUT = 35  # enough time for larger PDFs without stalling failover
+MAX_MODEL_TIMEOUT = 45
 LIMIT_COOLDOWN = 300  # skip a rate-limited model for 5 minutes so the next user goes straight to a working one
 PAUSES = (0,)  # move across all models/providers without extra sleep
 
@@ -32,7 +32,7 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_DEFAULT_MODEL = "openrouter/free"  # auto-routes to an active free model so it doesn't 404
-MAX_FALLBACK_CHARS = 24_000  # keeps extracted PDF text within free-tier token limits
+MAX_FALLBACK_CHARS = 16_000  # keeps extracted PDF text safely inside Groq/OpenRouter free-tier token limits
 
 BUSY = "The service is busy right now. Nothing is wrong with your PDF. Wait a moment, then try again."
 LIMIT = "Too many papers are being analyzed right now. Please try again in a little while."
@@ -250,7 +250,7 @@ def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], pa
         f"{RULES}\n\n"
         "Respond with ONLY one valid JSON object matching this exact JSON schema (no markdown fences, no extra text). "
         "Follow every required field and exact array length (for example, 'wrong' must have exactly 3 distinct wrong answers, "
-        "and each concept's 'questions' list must have exactly 2 questions):\n"
+        "and each concept's 'questions' list must have 1 or 2 questions):\n"
         f"{schema_json}"
     )
     payload: dict = {
