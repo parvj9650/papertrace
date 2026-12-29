@@ -3,7 +3,7 @@ import base64
 import random
 
 from app.models.schemas import AiPaper, AiQuestion
-from app.pipeline.ai import ask_ai
+from app.pipeline.ai import LARGE_MODEL_TIMEOUT, MODEL_TIMEOUT, ask_ai
 from app.pipeline.explainer import find_page
 from app.pipeline.layout import clean_links, place
 
@@ -18,10 +18,22 @@ Questions test understanding, not memory of the wording. Exactly one answer may 
 Page numbers count from the first page of the PDF file, which is page 1."""
 
 
-def read_with_ai(pdf: bytes, say=lambda message: None) -> AiPaper:
-    """Send the whole PDF to the AI. say(message) tells the student what is happening."""
+LARGE_PDF_BYTES = 1_500_000  # above 1.5 MB, send extracted text instead of raw base64 PDF
+LARGE_PDF_PAGES = 10
+MAX_TEXT_CHARS = 80_000
+
+
+def read_with_ai(pdf: bytes, say=lambda message: None, pages: list[str] | None = None) -> AiPaper:
+    """Send the PDF (or extracted page text for large files) to the AI. say(message) reports progress."""
+    is_large = len(pdf) >= LARGE_PDF_BYTES or (pages is not None and len(pages) > LARGE_PDF_PAGES)
+    if is_large and pages:
+        numbered = "\n\n".join(f"--- Page {i} ---\n{text.strip()}" for i, text in enumerate(pages, 1))
+        if len(numbered) > MAX_TEXT_CHARS:
+            numbered = numbered[:MAX_TEXT_CHARS] + "\n\n[Remaining pages truncated to fit model limit.]"
+        parts = [{"type": "text", "text": numbered}, {"type": "text", "text": TASK}]
+        return ask_ai(AiPaper, parts, seconds=LARGE_MODEL_TIMEOUT, say=say)
     document = {"type": "document", "data": base64.b64encode(pdf).decode("ascii"), "mime_type": "application/pdf"}
-    return ask_ai(AiPaper, [document, {"type": "text", "text": TASK}], say=say)
+    return ask_ai(AiPaper, [document, {"type": "text", "text": TASK}], seconds=LARGE_MODEL_TIMEOUT if is_large else MODEL_TIMEOUT, say=say)
 
 
 def build_paper(ai: AiPaper, pages: list[str]) -> dict:
