@@ -18,6 +18,7 @@ type Screen = keyof typeof SCREENS
 
 // The open paper is kept in the address (localhost:5173/#demo), so reload and Back work. These are the addresses that are not papers:
 const ACCOUNT = ['signin', 'signup', 'account']
+const OVERLAY = ['terms', ...ACCOUNT]
 const paperInAddress = () => window.location.hash.slice(1)
 const openPaper = (paper: string) => { window.location.hash = paper }
 let lastPage = ''
@@ -33,7 +34,7 @@ export default function App() {
     const update = () => {
       const next = paperInAddress()
       setPaper((current) => {
-        if (next === 'terms' && current !== 'terms') lastPage = current
+        if (OVERLAY.includes(next) && !OVERLAY.includes(current)) lastPage = current
         return next
       })
       window.scrollTo(0, 0)
@@ -43,20 +44,39 @@ export default function App() {
   }, [])
 
   if (paper === 'terms') return <><Header termsOpen /><TermsView /><TitleBlock cells={['Terms & conditions']} /></>
-  if (ACCOUNT.includes(paper)) return <><Header /><AccountView creating={paper === 'signup'} onDone={() => openPaper('')} /><TitleBlock cells={['Your account']} /></>
+  if (ACCOUNT.includes(paper)) return <><Header accountOpen /><AccountView creating={paper === 'signup'} onDone={() => openPaper('')} /><TitleBlock cells={['Your account']} /></>
   if (!paper) return <><Header /><Home onReady={openPaper} /><TitleBlock cells={['Decode the boring']} /></>
   return <Paper key={paper} id={paper} /> // the key makes React start fresh when another paper is opened
 }
 
-function Header({ children, termsOpen = false }: { children?: React.ReactNode; termsOpen?: boolean }) {
+function Header({
+  children,
+  termsOpen = false,
+  accountOpen = false,
+}: {
+  children?: React.ReactNode
+  termsOpen?: boolean
+  accountOpen?: boolean
+}) {
   const name = account()?.name
   const toggleTerms = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
     if (termsOpen) {
       openPaper(lastPage)
     } else {
-      lastPage = paperInAddress()
+      const current = paperInAddress()
+      if (!OVERLAY.includes(current)) lastPage = current
       openPaper('terms')
+    }
+  }
+  const toggleAccount = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault()
+    if (accountOpen) {
+      openPaper(lastPage)
+    } else {
+      const current = paperInAddress()
+      if (!OVERLAY.includes(current)) lastPage = current
+      openPaper(name ? 'account' : 'signin')
     }
   }
   return (
@@ -80,7 +100,13 @@ function Header({ children, termsOpen = false }: { children?: React.ReactNode; t
           Terms &amp; Conditions
         </a>
         {name ? (
-          <a className="who" href="#account" title={`Signed in as ${name}`}>
+          <a
+            className={accountOpen ? 'who active' : 'who'}
+            href={accountOpen ? `#${lastPage}` : '#account'}
+            aria-pressed={accountOpen}
+            onClick={toggleAccount}
+            title={`Signed in as ${name}`}
+          >
             <svg className="user-icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="8" r="4" />
               <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
@@ -88,7 +114,14 @@ function Header({ children, termsOpen = false }: { children?: React.ReactNode; t
             <span>{name}</span>
           </a>
         ) : (
-          <a href="#signin">Sign in</a>
+          <a
+            className={accountOpen ? 'active' : undefined}
+            href={accountOpen ? `#${lastPage}` : '#signin'}
+            aria-pressed={accountOpen}
+            onClick={toggleAccount}
+          >
+            Sign in
+          </a>
         )}
       </div>
     </header>
