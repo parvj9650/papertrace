@@ -20,13 +20,8 @@ MAX_BYTES = 20 * 1024 * 1024
 
 # What is happening to each upload: {paper id: {"state": ..., "message": ..., "pages": ...}}
 progress: dict[str, dict] = {}
-# How many students wait for each PDF, because two can upload the same one: {paper id: number}
-waiting: dict[str, int] = {}
+cancelled: set[str] = set()
 lock = threading.Lock()
-
-
-class Cancelled(Exception):
-    """Every student who was waiting for this PDF pressed Cancel."""
 
 
 @router.post("/upload")
@@ -41,20 +36,18 @@ def upload(file: UploadFile, background: BackgroundTasks, user: str | None = Dep
     if has_paper(paper_id):
         return {"id": paper_id, "state": "ready", "message": "", "pages": None}
     with lock:
+        cancelled.discard(paper_id)
         if progress.get(paper_id, {}).get("state") not in ("reading", "thinking"):
             progress[paper_id] = {"state": "reading", "message": "Reading the pages", "pages": None}
-            waiting[paper_id] = 0
             background.add_task(process, paper_id, data, user)
-        waiting[paper_id] += 1
-        return {"id": paper_id, **progress[paper_id]}
+    return {"id": paper_id, **progress[paper_id]}
 
 
 @router.post("/{paper_id}/cancel")
 def cancel_upload(paper_id: str):
-    """One student stops waiting. The PDF is still read if another student waits for it too."""
     with lock:
-        if waiting.get(paper_id):
-            waiting[paper_id] -= 1
+        cancelled.add(paper_id)
+        progress.pop(paper_id, None)
     return {"done": True}
 
 
@@ -62,34 +55,27 @@ def process(paper_id: str, data: bytes, user: str | None) -> None:
     """Runs after the upload is answered: read the PDF, ask the AI, check its work, save."""
     def report(state, message, pages=None):
         with lock:
-            if not waiting.get(paper_id):
-                progress.pop(paper_id, None)
-                raise Cancelled
+            if paper_id in cancelled:
+                return
             progress[paper_id] = {"state": state, "message": message, "pages": pages}
 
-    try:
-        read_and_save(paper_id, data, user, report)
-    except Cancelled:
-        log.info("Paper %s was cancelled", paper_id)
-
-
-def read_and_save(paper_id: str, data: bytes, user: str | None, report) -> None:
     count = None
     try:
         pages = read_pdf(data)
         count = len(pages)
+        if paper_id in cancelled:
+            return
         if not setting("LLM_API_KEY"):
             words = sum(len(p.split()) for p in pages)
             return report("needs_key", f"I read all {count} pages, about {words:,} words. Finding the topics and formulas needs an AI key.", count)
         report("thinking", "Finding the important topics and formulas", count)
-        paper = build_paper(read_with_ai(data, lambda message: report("thinking", message, count)), pages)
-        report("thinking", "Saving your brief", count)
+        paper = build_paper(read_with_ai(data, lambda message: report("thinking", message, count), pages=pages), pages)
+        if paper_id in cancelled:
+            return
         save_paper(paper_id, paper, data, user)
         report("ready", "", count)
         first = [q["id"] for topic in load_paper(paper_id)["topics"] for q in topic["questions"]]
         write_more_later(paper_id, "topics", first)  # the student is reading now, so get a second quiz ready
-    except Cancelled:
-        raise
     except (PdfProblem, AiProblem, DatabaseProblem) as problem:
         report("failed", str(problem), count)
     except Exception:
