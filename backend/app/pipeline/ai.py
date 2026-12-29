@@ -29,13 +29,13 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_DEFAULT_MODEL = "openrouter/free"  # auto-routes to an active free model so it doesn't 404
 MAX_FALLBACK_CHARS = 24_000  # keeps extracted PDF text within free-tier token limits
 
-BUSY = "The AI is very busy right now. Nothing is wrong with your PDF. Wait a few minutes, then try again."
-LIMIT = "The free AI limit is used up for now. It fills up again by itself, so try again later today or tomorrow."
-WRONG_KEY = "The AI key was not accepted. If you run PaperTrace yourself, check LLM_API_KEY in backend/.env."
-NO_MODEL = "The AI model was not found. If you run PaperTrace yourself, check LLM_MODEL in backend/.env."
-REFUSED = "The AI could not read this PDF. Try a smaller file, or save the PDF again and upload the new copy."
-UNREACHABLE = "The AI did not answer in time. Check the internet connection, then try again."
-INCOMPLETE = "The AI sent back an incomplete answer. This happens sometimes. Please try again."
+BUSY = "The service is busy right now. Nothing is wrong with your PDF. Wait a moment, then try again."
+LIMIT = "Too many papers are being analyzed right now. Please try again in a little while."
+WRONG_KEY = "Paper analysis is temporarily unavailable. Please try again later."
+NO_MODEL = "Paper analysis is temporarily unavailable. Please try again later."
+REFUSED = "Could not read this PDF. Try a smaller file, or save the PDF again and upload the new copy."
+UNREACHABLE = "Analysis took too long. Check your internet connection, then try again."
+INCOMPLETE = "Analysis could not be completed. Please try again."
 
 RULES = """You help students understand a research paper or a lecture.
 Write in simple, everyday words and short sentences. Explain any technical word you must use.
@@ -83,14 +83,14 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
         gemini_models = models
         for pause in pauses:
             if pause:
-                say("The AI is busy. Waiting a little, then trying again")
+                say("Still analyzing your paper")
                 time.sleep(pause)
             busy = []
             for key in keys:
                 client = genai.Client(api_key=key, http_options=types.HttpOptions(retry_options=once))
                 for model in gemini_models:
                     if message:
-                        say("That model took too long or was busy, trying the next one")
+                        say("Analyzing topics and key ideas")
                     try:
                         reply = ask_model(client, model, shape, parts, timeout)
                         log.warning("%s was written by %s", shape.__name__, model)
@@ -110,7 +110,7 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
             gemini_models, message = list(dict.fromkeys(busy)), BUSY
 
     for name, url, key, model, force_json in fallbacks:
-        say(f"Switching to {name} backup AI")
+        say("Building your brief and concept map")
         try:
             reply = ask_openai_compatible(url, key, model, shape, parts, timeout, force_json=force_json)
             log.warning("%s was written by %s (%s)", shape.__name__, name, model)
