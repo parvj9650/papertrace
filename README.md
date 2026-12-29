@@ -182,7 +182,7 @@ Built for **NSUT CodeSolstice 2026** by:
 
 | Member | GitHub |
 |---|---|
-| **Nikhil Singhal** | [@nikhilsinghal66](https://github.com) |
+| **Nikhil Singhal** | [@nikhilsinghal66](https://github.com/nikhilsinghal66) |
 | **Parv Jain** | [@parvj9650](https://github.com/parvj9650) |
 | **Rishi Sharma** | [@Rishi-258](https://github.com/Rishi-258) |
 | **Satyajeet Singh** | [@satyajeet-byte](https://github.com/satyajeet-byte) |
