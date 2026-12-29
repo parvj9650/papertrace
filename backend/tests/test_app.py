@@ -189,7 +189,7 @@ class WithServer(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for part in (mock.patch.object(db, "FILE", pathlib.Path(folder.name) / "test.db"), mock.patch.dict(papers.progress, clear=True), mock.patch.dict(accounts.wrong, clear=True),
+        for part in (mock.patch.object(db, "FILE", pathlib.Path(folder.name) / "test.db"), mock.patch.dict(papers.progress, clear=True), mock.patch.dict(papers.waiting, clear=True), mock.patch.dict(accounts.wrong, clear=True),
                      mock.patch.object(quiz, "setting", return_value=""), mock.patch.object(papers, "write_more_later")):
             part.start()
             self.addCleanup(part.stop)
@@ -232,6 +232,35 @@ class Website(WithServer):
         with mock.patch.object(papers, "read_with_ai", return_value=AiPaper.model_validate(PRETEND_REPLY)):
             self.assertEqual(self.upload(data).json()["id"], pid)
         self.assertEqual(self.web.get(f"/papers/{pid}/status").json()["state"], "ready")
+
+    def cancel_while_reading(self, *steps):
+        """Upload a PDF. While the pretend AI reads it, students upload the same PDF again or cancel."""
+        data, asked = make_pdf(), []
+
+        def pretend_ai(_, say):
+            asked.append(1)
+            for step in steps:
+                if step == "cancel":
+                    self.web.post(f"/papers/{papers.hashlib.sha256(data).hexdigest()[:16]}/cancel")
+                else:
+                    self.upload(data)
+            say("Another AI is taking over")
+            asked.append(2)
+            return AiPaper.model_validate(PRETEND_REPLY)
+
+        with mock.patch.object(papers, "read_with_ai", side_effect=pretend_ai):
+            pid = self.upload(data).json()["id"]
+        return self.web.get(f"/papers/{pid}/status").json().get("state"), store.has_paper(pid), asked
+
+    def test_cancel_stops_before_the_next_ai_and_saves_nothing(self):
+        self.assertEqual(self.cancel_while_reading("cancel"), (None, False, [1]))
+
+    def test_cancel_and_the_same_pdf_again_reads_it_once(self):
+        self.assertEqual(self.cancel_while_reading("cancel", "upload"), ("ready", True, [1, 2]))
+
+    def test_one_student_can_not_cancel_for_another(self):
+        self.assertEqual(self.cancel_while_reading("upload", "cancel"), ("ready", True, [1, 2]))
+        self.assertEqual(self.cancel_while_reading("upload", "cancel", "cancel"), (None, False, [1]))
 
     def test_bad_requests(self):
         self.assertEqual(self.upload(b"hello").status_code, 415)
