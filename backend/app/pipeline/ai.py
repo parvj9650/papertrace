@@ -1,4 +1,5 @@
 """Talks to the AI. This is the only file that does, so you can switch to another AI here."""
+import base64
 import json
 import logging
 import time
@@ -11,6 +12,7 @@ from google.genai import types
 from pydantic import BaseModel, ValidationError
 
 from app.config import setting
+from app.pipeline.reader import read_pdf
 
 log = logging.getLogger("papertrace")
 
@@ -18,13 +20,14 @@ log = logging.getLogger("papertrace")
 BACKUP_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 QUICK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash")  # for small jobs, where a student may be waiting
 MODEL_TIMEOUT = 15  # seconds to wait on one model before moving straight to the next one
-PAUSES = (0,)  # move across all models/providers first without extra sleep
+PAUSES = (0,)  # move across all models/providers without extra sleep
 
 # Optional free OpenAI-compatible fallback providers (no extra pip packages needed).
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-OPENROUTER_DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
+OPENROUTER_DEFAULT_MODEL = "openrouter/free"  # auto-routes to an active free model so it doesn't 404
+MAX_FALLBACK_CHARS = 24_000  # keeps extracted PDF text within free-tier token limits
 
 BUSY = "The AI is very busy right now. Nothing is wrong with your PDF. Wait a few minutes, then try again."
 LIMIT = "The free AI limit is used up for now. It fills up again by itself, so try again later today or tomorrow."
@@ -53,13 +56,13 @@ def gemini_keys() -> list[str]:
     return list(dict.fromkeys(k.strip() for k in raw if k.strip()))
 
 
-def fallback_providers() -> list[tuple[str, str, str, str]]:
-    """Return configured free OpenAI-compatible fallbacks: (name, url, key, model)."""
+def fallback_providers() -> list[tuple[str, str, str, str, bool]]:
+    """Return configured free OpenAI-compatible fallbacks: (name, url, key, model, force_json_mode)."""
     providers = []
     if key := setting("GROQ_API_KEY"):
-        providers.append(("Groq", GROQ_URL, key, setting("GROQ_MODEL", GROQ_DEFAULT_MODEL)))
+        providers.append(("Groq", GROQ_URL, key, setting("GROQ_MODEL", GROQ_DEFAULT_MODEL), True))
     if key := setting("OPENROUTER_API_KEY"):
-        providers.append(("OpenRouter", OPENROUTER_URL, key, setting("OPENROUTER_MODEL", OPENROUTER_DEFAULT_MODEL)))
+        providers.append(("OpenRouter", OPENROUTER_URL, key, setting("OPENROUTER_MODEL", OPENROUTER_DEFAULT_MODEL), False))
     return providers
 
 
@@ -106,10 +109,10 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
                 break
             gemini_models, message = list(dict.fromkeys(busy)), BUSY
 
-    for name, url, key, model in fallbacks:
+    for name, url, key, model, force_json in fallbacks:
         say(f"Switching to {name} backup AI")
         try:
-            reply = ask_openai_compatible(url, key, model, shape, parts, timeout)
+            reply = ask_openai_compatible(url, key, model, shape, parts, timeout, force_json=force_json)
             log.warning("%s was written by %s (%s)", shape.__name__, name, model)
             return reply
         except ValidationError as problem:
@@ -134,10 +137,36 @@ def ask_model(client: genai.Client, model: str, shape: type[Shape], parts: list[
     return shape.model_validate_json(reply.output_text or "")
 
 
-def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], parts: list[dict], seconds: int) -> Shape:
+def extract_text_for_fallback(parts: list[dict]) -> str:
+    """Convert Gemini input parts (including base64 PDFs) into page-numbered plain text for Groq/OpenRouter."""
+    chunks: list[str] = []
+    for part in parts:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "document" and part.get("mime_type") == "application/pdf" and part.get("data"):
+            pages = read_pdf(base64.b64decode(part["data"]))
+            numbered = "\n\n".join(f"--- Page {i} ---\n{text.strip()}" for i, text in enumerate(pages, 1))
+            if len(numbered) > MAX_FALLBACK_CHARS:
+                numbered = numbered[:MAX_FALLBACK_CHARS] + "\n\n[Remaining pages truncated to fit model limit.]"
+            chunks.append(numbered)
+        elif part.get("text"):
+            chunks.append(str(part["text"]))
+    return "\n\n".join(chunks)
+
+
+def extract_json_object(raw: str) -> str:
+    """Pull out the outermost JSON object even if a free model wraps it in markdown or prose."""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.strip("`").removeprefix("json").strip()
+    start, end = text.find("{"), text.rfind("}")
+    return text[start : end + 1] if start != -1 and end > start else text
+
+
+def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], parts: list[dict], seconds: int, force_json: bool = True) -> Shape:
     """Call Groq, OpenRouter, or any OpenAI-compatible chat-completions API using stdlib urllib."""
-    text_chunks = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")]
-    if not text_chunks:
+    user_text = extract_text_for_fallback(parts)
+    if not user_text.strip():
         raise ValueError("No text input available for fallback AI provider.")
     schema_json = json.dumps(without_limits(shape.model_json_schema()))
     system_prompt = (
@@ -145,15 +174,16 @@ def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], pa
         "Respond with ONLY a valid JSON object matching this JSON schema (no markdown fences, no extra text):\n"
         f"{schema_json}"
     )
-    payload = {
+    payload: dict = {
         "model": model,
         "temperature": 0.2,
-        "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": "\n\n".join(text_chunks)},
+            {"role": "user", "content": user_text},
         ],
     }
+    if force_json:
+        payload["response_format"] = {"type": "json_object"}
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -172,10 +202,8 @@ def ask_openai_compatible(url: str, key: str, model: str, shape: type[Shape], pa
         err = RuntimeError(f"HTTP {problem.code}: {body}")
         setattr(err, "status_code", problem.code)
         raise err from problem
-    raw = (data.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
-    if raw.startswith("```"):
-        raw = raw.strip("`").removeprefix("json").strip()
-    return shape.model_validate_json(raw)
+    raw = data.get("choices", [{}])[0].get("message", {}).get("content") or ""
+    return shape.model_validate_json(extract_json_object(raw))
 
 
 def without_limits(schema):
