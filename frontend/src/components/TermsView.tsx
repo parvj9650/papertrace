@@ -1,5 +1,5 @@
 // Terms & conditions screen: explains which types of papers PaperTrace supports.
-export function TermsView({ onDone }: { onDone: () => void }) {
+export function TermsView() {
   return (
     <main className="card single terms">
       <h1>Terms &amp; Conditions</h1>
@@ -37,15 +37,11 @@ export function TermsView({ onDone }: { onDone: () => void }) {
       </section>
 
       <section className="terms-note">
-        <h2>AI processing &amp; privacy</h2>
+        <h2>Privacy</h2>
         <p>
-          Uploaded PDFs (or extracted text for larger files) are sent to external AI services to generate your brief, quiz, and concept map. Do not upload private, confidential, or copyrighted documents you do not have permission to share.
+          Do not upload private, confidential, or copyrighted documents you do not have permission to share.
         </p>
       </section>
-
-      <div className="actions">
-        <button type="button" className="primary" onClick={onDone}>Back to PaperTrace</button>
-      </div>
     </main>
   )
 }
