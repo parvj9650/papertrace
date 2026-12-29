@@ -61,9 +61,9 @@ a.primary { text-decoration: none; }
 .danger:hover { background: var(--blush); }
 .home .primary, .cover .primary { background: var(--white); border-color: var(--white); color: var(--blue); }
 .home .primary:hover, .cover .primary:hover { background: var(--fill); border-color: var(--fill); }
-.cover .secondary { border-color: var(--white); color: var(--white); }
-.cover .secondary:hover { background: var(--mid); }
-.card > .primary, .problem .primary, .drop .primary { margin-top: 1.25rem; }
+.cover .secondary, .drop .secondary { border-color: var(--white); color: var(--white); }
+.cover .secondary:hover, .drop .secondary:hover { background: var(--mid); }
+.card > .primary, .problem .primary, .drop .primary, .drop .secondary { margin-top: 1.25rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.5rem; }
 .link-button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
 
