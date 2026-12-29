@@ -6,7 +6,6 @@ import type { Answer, Brief, Concept, Mark, NewQuiz, Progress, Step } from '../t
 const API: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const ON_THIS_LAPTOP = /localhost|127\.0\.0\.1/.test(API)
 const MAX_MB = 20
-const MAX_WAIT = 120_000 // 2 minutes
 
 /** The server answered, but not with what we asked for. */
 export class ServerError extends Error {
@@ -23,7 +22,7 @@ async function call<T>(path: string, options?: RequestInit): Promise<T> {
   const token = account()?.token
   try {
     const headers = { ...options?.headers, ...(token && { Authorization: `Bearer ${token}` }) }
-    reply = await fetch(API + path, { signal: AbortSignal.timeout(MAX_WAIT), ...options, headers })
+    reply = await fetch(API + path, { signal: AbortSignal.timeout(120_000), ...options, headers })
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error
     if ((error as Error).name === 'TimeoutError') throw new Error('The server is taking too long to answer. Please try again.')
@@ -43,17 +42,14 @@ function post<T>(path: string, body: unknown): Promise<T> {
   return call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 }
 
-/** cancelled is the signal from the Cancel button. */
-export async function uploadPdf(file: File, cancelled: AbortSignal): Promise<Progress> {
+export async function uploadPdf(file: File, signal?: AbortSignal): Promise<Progress> {
   // Check here first, so nobody waits for an upload that can't work.
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw new Error(`“${file.name}” is not a PDF. Save or print it as a PDF, then choose that file.`)
   if (file.size === 0) throw new Error(`“${file.name}” is empty. Download it again, then choose the new copy.`)
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`“${file.name}” is ${Math.ceil(file.size / 1024 / 1024)} MB, and the limit is ${MAX_MB} MB. Make it smaller, or upload only the pages you need.`)
   const form = new FormData()
   form.append('file', file)
-  // Older browsers can't join two signals. There, only the Cancel button stops an upload.
-  const signal = AbortSignal.any ? AbortSignal.any([cancelled, AbortSignal.timeout(MAX_WAIT)]) : cancelled
-  return call('/papers/upload', { method: 'POST', body: form, signal })
+  return call('/papers/upload', { method: 'POST', body: form, ...(signal && { signal }) })
 }
 
 export const cancelUpload = (paper: string) => call(`/papers/${paper}/cancel`, { method: 'POST' })
@@ -75,6 +71,11 @@ export const getSavedPapers = () => call<PaperRecord[]>('/account/papers')
 export const savePaper = (paper: string, { title, opened, seen, quizzes }: Partial<PaperRecord>) => post(`/account/papers/${paper}`, { title, opened, seen, quizzes })
 export const deleteSavedPaper = (paper: string) => call(`/account/papers/${paper}`, { method: 'DELETE' })
 export const deleteSavedQuizzes = (paper: string) => call(`/account/papers/${paper}/quizzes`, { method: 'DELETE' })
+
+/** Silently wake the backend when the app opens so the first upload doesn't wait on a cold start. */
+export function warmUp(): void {
+  fetch(API + '/health').catch(() => {})
+}
 
 /** A link that opens the PDF at one page. */
 export const pageLink = (brief: Pick<Brief, 'id' | 'pdf'>, page: number) => `${brief.pdf ?? `${API}/papers/${brief.id}/pdf`}#page=${page}`
