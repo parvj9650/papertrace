@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+python-dotenv
+pymupdf
+networkx
+google-genai
+google-auth[requests]
+psycopg[binary,pool]

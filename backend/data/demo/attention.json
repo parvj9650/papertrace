@@ -1,0 +1,868 @@
+{
+  "title": "Attention Is All You Need",
+  "about": "This paper introduces the Transformer, a model that translates text using attention instead of reading one word at a time. It trained faster than earlier models and translated better, and many of today's language models are built on it.",
+  "page_count": 15,
+  "pdf": "https://arxiv.org/pdf/1706.03762",
+  "topics": [
+    {
+      "title": "Attention instead of recurrence",
+      "page": 2,
+      "concepts": [
+        "transformer"
+      ],
+      "summary": "Earlier models read a sentence one word after another, which is slow. The Transformer drops this step-by-step reading, called recurrence, and relies on attention instead. It can then work on all the input words at the same time.",
+      "questions": [
+        {
+          "text": "Why can the Transformer train faster than models that use recurrence?",
+          "options": [
+            "It uses a much smaller dictionary of words",
+            "It works on many words at the same time",
+            "It skips the words that are too difficult",
+            "It never needs training data"
+          ],
+          "answer": 1,
+          "why": "Without recurrence, no word has to wait for the one before it, so the work is done in parallel."
+        },
+        {
+          "text": "Why would adding recurrence back slow the Transformer down?",
+          "options": [
+            "Each layer would have to learn a new language",
+            "Each word would have to wait for the one before it",
+            "Each sentence would have to be shorter",
+            "Each word would need a dictionary of its very own"
+          ],
+          "answer": 1,
+          "why": "Recurrence reads one word after another, so the words can't be worked on at the same time."
+        },
+        {
+          "text": "A sentence has 50 words. How does the Transformer read it?",
+          "options": [
+            "It works on all 50 words at the same time",
+            "It reads the last word first",
+            "It reads only the longest words",
+            "It reads word 1, then word 2, and so on"
+          ],
+          "answer": 0,
+          "why": "Without recurrence, the input words don't have to be read one by one."
+        },
+        {
+          "text": "What does the Transformer use to connect words that are far apart?",
+          "options": [
+            "A step-by-step memory",
+            "Attention between the words",
+            "A longer training time",
+            "A second dictionary"
+          ],
+          "answer": 1,
+          "why": "Attention links any two words directly, however far apart they are."
+        }
+      ]
+    },
+    {
+      "title": "Scaled dot-product attention",
+      "page": 4,
+      "concepts": [
+        "attention"
+      ],
+      "summary": "Attention lets each word decide which other words matter to it. It scores every match, shrinks the scores so they don't get too large, and turns them into shares. The shares decide how much each word adds to the result.",
+      "questions": [
+        {
+          "text": "What do the shares in attention decide?",
+          "options": [
+            "Which word has to come first in the output",
+            "How many words the output will have",
+            "How much each word adds to the result",
+            "Which words are spelled wrong"
+          ],
+          "answer": 2,
+          "why": "Softmax turns the scores into shares, and a word with a bigger share adds more to the result."
+        },
+        {
+          "text": "Why does attention shrink the scores before turning them into shares?",
+          "options": [
+            "The scores must all become equal",
+            "The shares have to be whole numbers",
+            "Small numbers take up less space in the computer's memory",
+            "Large scores would give almost everything to one word"
+          ],
+          "answer": 3,
+          "why": "When scores are large, softmax gives nearly the whole share to the top one, and the model then learns very slowly."
+        },
+        {
+          "text": "One word gets a share of 70% and another gets 5%. What does that mean?",
+          "options": [
+            "The first word adds much more to the result",
+            "The first word has many more letters in it",
+            "The second word comes later in the sentence",
+            "The second word is spelled wrong"
+          ],
+          "answer": 0,
+          "why": "A share says how much of that word goes into the result."
+        },
+        {
+          "text": "What would the result be if every word got the same share?",
+          "options": [
+            "Exactly zero",
+            "The same words in a new order",
+            "A plain average of all the words",
+            "A copy of the first word"
+          ],
+          "answer": 2,
+          "why": "Equal shares mean that every word adds the same amount, which is an average."
+        }
+      ]
+    },
+    {
+      "title": "Multi-head attention",
+      "page": 5,
+      "concepts": [
+        "multihead"
+      ],
+      "summary": "The paper runs attention 8 times side by side, and each run is called a head. Every head can look at the sentence in a different way. Their results are joined together at the end.",
+      "questions": [
+        {
+          "text": "What is one head in multi-head attention?",
+          "options": [
+            "One of several attention runs done side by side",
+            "The first word of the sentence that is read",
+            "The top layer of the model",
+            "The largest score that any word can get"
+          ],
+          "answer": 0,
+          "why": "Each head is its own attention run, and the paper uses 8 of them."
+        },
+        {
+          "text": "Two heads look at the same sentence. What can differ between them?",
+          "options": [
+            "Which sentence comes next",
+            "Which words each one focuses on",
+            "Which language each one reads",
+            "How many words the sentence has"
+          ],
+          "answer": 1,
+          "why": "Each head runs its own attention, so each can focus on different words."
+        },
+        {
+          "text": "What happens when all the heads have finished?",
+          "options": [
+            "The best head is kept and the rest are dropped",
+            "Their results are sorted by size",
+            "They start again with a new sentence",
+            "Their results are joined together"
+          ],
+          "answer": 3,
+          "why": "No head is thrown away. The model joins all their results at the end."
+        },
+        {
+          "text": "What would the model lose if it had only one head?",
+          "options": [
+            "The ability to read more than one word",
+            "The data that it learned from in training",
+            "The chance to look at a sentence in several ways",
+            "The order of the words"
+          ],
+          "answer": 2,
+          "why": "One head gives one way of looking at the sentence. Several heads give several."
+        }
+      ]
+    },
+    {
+      "title": "Positional encoding",
+      "page": 6,
+      "concepts": [
+        "position"
+      ],
+      "summary": "Attention alone does not know the order of the words. So the paper adds a pattern of sine and cosine values to each word's vector. Every position gets its own pattern, which tells the model where the word is.",
+      "questions": [
+        {
+          "text": "What would the model miss without positional encodings?",
+          "options": [
+            "The meaning of each word",
+            "The length of the training",
+            "The number of heads",
+            "The order of the words"
+          ],
+          "answer": 3,
+          "why": "Attention sees a set of words, so the order has to be added to the vectors."
+        },
+        {
+          "text": "“Dog bites man” and “man bites dog” use the same words. What lets the Transformer tell them apart?",
+          "options": [
+            "The number of heads in the model",
+            "The pattern added for each position",
+            "The size of the dictionary",
+            "The length of the sentence"
+          ],
+          "answer": 1,
+          "why": "Each position adds its own pattern, so the same word looks different in another place."
+        },
+        {
+          "text": "Why does every position get its own pattern?",
+          "options": [
+            "So training needs fewer computers",
+            "So the sentence becomes shorter",
+            "So the model can tell where each word is",
+            "So every word gets a new meaning"
+          ],
+          "answer": 2,
+          "why": "If two positions had the same pattern, the model could mix them up."
+        },
+        {
+          "text": "How does the paper give the model the order of the words?",
+          "options": [
+            "It adds sine and cosine values to the word vectors",
+            "It feeds in the words one at a time",
+            "It sorts the words by length",
+            "It writes a number in front of each word"
+          ],
+          "answer": 0,
+          "why": "The added sine and cosine values are different for every position."
+        }
+      ]
+    },
+    {
+      "title": "Better translation with less training",
+      "page": 8,
+      "concepts": [
+        "transformer"
+      ],
+      "summary": "The big model scored 28.4 on English to German and 41.8 on English to French. These are BLEU scores, where higher means closer to a human translation. It trained for 3.5 days on 8 GPUs, far less work than earlier top models.",
+      "questions": [
+        {
+          "text": "What does a higher BLEU score mean?",
+          "options": [
+            "The model has more layers than others",
+            "The translation is closer to a human one",
+            "The training of the model took longer",
+            "The sentence is longer"
+          ],
+          "answer": 1,
+          "why": "BLEU compares the machine's translation with translations written by people."
+        },
+        {
+          "text": "On the same test, model A scores 40 BLEU and model B scores 25. What does that suggest?",
+          "options": [
+            "A's translations are closer to human ones",
+            "A was trained for longer",
+            "A can translate many more languages",
+            "A is the smaller model"
+          ],
+          "answer": 0,
+          "why": "A higher BLEU score means a closer match with translations written by people."
+        },
+        {
+          "text": "Why does the short training time of the big model matter?",
+          "options": [
+            "It could only learn short sentences",
+            "It proves that training is not needed",
+            "It got a top score with far less work",
+            "It needed no examples to learn from"
+          ],
+          "answer": 2,
+          "why": "Earlier top models needed much more computing to reach lower scores."
+        },
+        {
+          "text": "What do you need before you can work out a BLEU score?",
+          "options": [
+            "Translations written by people",
+            "The size of the dictionary",
+            "The time that training took",
+            "The number of layers in the model"
+          ],
+          "answer": 0,
+          "why": "BLEU compares the machine's translation with human ones."
+        }
+      ]
+    }
+  ],
+  "formulas": [
+    {
+      "name": "Scaled dot-product attention",
+      "page": 4,
+      "latex": "\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V",
+      "meaning": "Scores how well each query matches each key, turns the scores into shares, and uses the shares to mix the values.",
+      "symbols": [
+        {
+          "symbol": "Q",
+          "meaning": "queries: what each word is looking for"
+        },
+        {
+          "symbol": "K",
+          "meaning": "keys: what each word offers"
+        },
+        {
+          "symbol": "V",
+          "meaning": "values: what each word passes on"
+        },
+        {
+          "symbol": "d_k",
+          "meaning": "how many numbers are in each key"
+        }
+      ]
+    },
+    {
+      "name": "Multi-head attention",
+      "page": 5,
+      "latex": "\\begin{aligned}\\mathrm{MultiHead}(Q, K, V) &= \\mathrm{Concat}(\\mathrm{head}_1, \\ldots, \\mathrm{head}_h)W^O \\\\ \\mathrm{head}_i &= \\mathrm{Attention}(QW_i^Q, KW_i^K, VW_i^V)\\end{aligned}",
+      "meaning": "Runs attention several times with different learned weights, then joins the results.",
+      "symbols": [
+        {
+          "symbol": "h",
+          "meaning": "number of heads (8 in the paper)"
+        },
+        {
+          "symbol": "\\mathrm{Concat}",
+          "meaning": "join the results end to end"
+        },
+        {
+          "symbol": "W_i^Q, W_i^K, W_i^V",
+          "meaning": "learned weights of head i"
+        },
+        {
+          "symbol": "W^O",
+          "meaning": "learned weights that combine the joined results"
+        }
+      ]
+    },
+    {
+      "name": "Feed-forward network",
+      "page": 5,
+      "latex": "\\mathrm{FFN}(x) = \\max(0, xW_1 + b_1)W_2 + b_2",
+      "meaning": "Processes each word on its own after attention. The max part turns negative numbers into 0.",
+      "symbols": [
+        {
+          "symbol": "x",
+          "meaning": "the vector for one word"
+        },
+        {
+          "symbol": "W_1, W_2",
+          "meaning": "learned weights"
+        },
+        {
+          "symbol": "b_1, b_2",
+          "meaning": "learned numbers that are added"
+        }
+      ]
+    },
+    {
+      "name": "Positional encoding",
+      "page": 6,
+      "latex": "\\begin{aligned}PE_{(pos,\\,2i)} &= \\sin\\left(pos / 10000^{2i/d_{\\mathrm{model}}}\\right) \\\\ PE_{(pos,\\,2i+1)} &= \\cos\\left(pos / 10000^{2i/d_{\\mathrm{model}}}\\right)\\end{aligned}",
+      "meaning": "Gives every position its own pattern of sine and cosine values, so the model can tell where a word is.",
+      "symbols": [
+        {
+          "symbol": "pos",
+          "meaning": "the word's place in the sentence"
+        },
+        {
+          "symbol": "i",
+          "meaning": "which pair of numbers in the vector"
+        },
+        {
+          "symbol": "d_{\\mathrm{model}}",
+          "meaning": "how many numbers are in each word's vector"
+        }
+      ]
+    },
+    {
+      "name": "Learning rate",
+      "page": 7,
+      "latex": "lrate = d_{\\mathrm{model}}^{-0.5} \\cdot \\min\\left(step\\_num^{-0.5},\\ step\\_num \\cdot warmup\\_steps^{-1.5}\\right)",
+      "meaning": "Sets how big each learning step is. The steps grow at the start of training, then slowly shrink.",
+      "symbols": [
+        {
+          "symbol": "step\\_num",
+          "meaning": "how many training steps are done"
+        },
+        {
+          "symbol": "warmup\\_steps",
+          "meaning": "how long the steps keep growing (4000 in the paper)"
+        },
+        {
+          "symbol": "d_{\\mathrm{model}}",
+          "meaning": "how many numbers are in each word's vector"
+        }
+      ]
+    }
+  ],
+  "concepts": [
+    {
+      "id": "vectors",
+      "name": "Vectors",
+      "page": null,
+      "used_on": 3,
+      "needs": [],
+      "x": 90,
+      "y": 250,
+      "idea": "A vector is a list of numbers. The model turns every word into one, so that it can do math with words.",
+      "example": "[1, 2] + [3, 4] = [4, 6]. You add the numbers that sit in the same place.",
+      "questions": [
+        {
+          "text": "What is a vector?",
+          "options": [
+            "A single number",
+            "A list of numbers",
+            "A whole sentence",
+            "A kind of neural network"
+          ],
+          "answer": 1,
+          "why": "A vector is a list of numbers, such as [1, 2]."
+        },
+        {
+          "text": "What is [1, 2] + [3, 4]?",
+          "options": [
+            "[4, 6]",
+            "[1, 2, 3, 4]",
+            "10",
+            "[3, 8]"
+          ],
+          "answer": 0,
+          "why": "You add the numbers in the same place: 1 + 3 = 4 and 2 + 4 = 6."
+        },
+        {
+          "text": "Is [1, 2] the same vector as [2, 1]?",
+          "options": [
+            "No, the place of each number matters",
+            "Yes, the numbers are the same",
+            "Yes, because both add up to 3",
+            "Only when you add them"
+          ],
+          "answer": 0,
+          "why": "Math with vectors goes place by place, so changing the order gives another vector."
+        }
+      ]
+    },
+    {
+      "id": "dot",
+      "name": "Dot product",
+      "page": null,
+      "used_on": 4,
+      "needs": [
+        "vectors"
+      ],
+      "x": 270,
+      "y": 170,
+      "idea": "The dot product turns two vectors into one number. Multiply the numbers in the same place, then add the results. For vectors of similar length, a bigger number means they point more nearly the same way.",
+      "example": "[1, 2] · [3, 4] = 1 × 3 + 2 × 4 = 11.",
+      "questions": [
+        {
+          "text": "What does a dot product measure?",
+          "options": [
+            "How long the sentence is",
+            "The order of two words",
+            "How well two vectors match",
+            "How rare a word is"
+          ],
+          "answer": 2,
+          "why": "A bigger dot product means the two vectors match better. The paper uses it to score words."
+        },
+        {
+          "text": "What is the dot product of [1, 2] and [3, 4]?",
+          "options": [
+            "10",
+            "[3, 8]",
+            "24",
+            "11"
+          ],
+          "answer": 3,
+          "why": "1 × 3 + 2 × 4 = 11. A dot product is always a single number."
+        },
+        {
+          "text": "A, B and C are vectors of about the same length. A · B = 2 and A · C = 9. Which one matches A better?",
+          "options": [
+            "The numbers don't tell you",
+            "B",
+            "C",
+            "Both match equally well"
+          ],
+          "answer": 2,
+          "why": "For vectors of similar length, a bigger dot product means a better match."
+        }
+      ]
+    },
+    {
+      "id": "softmax",
+      "name": "Softmax",
+      "page": null,
+      "used_on": 4,
+      "needs": [],
+      "x": 450,
+      "y": 90,
+      "idea": "Softmax turns any list of scores into shares that add up to 1, or 100%. A higher score gets a bigger share. When the scores get large, nearly everything goes to the top one.",
+      "example": "Scores 1, 2 and 3 become about 9%, 24% and 67%.",
+      "questions": [
+        {
+          "text": "What do the outputs of softmax add up to?",
+          "options": [
+            "It varies",
+            "0",
+            "1",
+            "The number of words"
+          ],
+          "answer": 2,
+          "why": "Softmax always gives shares of one whole, so they add up to 1."
+        },
+        {
+          "text": "Scores 1, 2 and 3 go into softmax. If every score doubles, what happens to the biggest share?",
+          "options": [
+            "It grows",
+            "It stays the same",
+            "It shrinks",
+            "It becomes exactly 1"
+          ],
+          "answer": 0,
+          "why": "The gaps between scores get wider, so the top share grows from about 67% to about 87%."
+        },
+        {
+          "text": "Softmax gets three equal scores. What comes out?",
+          "options": [
+            "One share of 100% and two of 0%",
+            "Three zeros",
+            "Three shares of 100%",
+            "Three equal shares"
+          ],
+          "answer": 3,
+          "why": "Equal scores get equal shares, and the shares add up to 1, so each is one third."
+        }
+      ]
+    },
+    {
+      "id": "embed",
+      "name": "Word embeddings",
+      "page": 5,
+      "used_on": 5,
+      "needs": [
+        "vectors"
+      ],
+      "x": 270,
+      "y": 340,
+      "idea": "An embedding is the vector that stands for a word. The model learns these numbers in training, so words used in similar ways usually end up with similar vectors.",
+      "example": "After training, “cat” and “dog” usually sit closer together than “cat” and “seven”.",
+      "questions": [
+        {
+          "text": "What does an embedding turn a word into?",
+          "options": [
+            "Its dictionary meaning",
+            "A learned vector",
+            "Its place in the sentence",
+            "A picture"
+          ],
+          "answer": 1,
+          "why": "Each word becomes a vector whose numbers are learned in training."
+        },
+        {
+          "text": "Which pair should have the most similar embeddings after training?",
+          "options": [
+            "cat and the",
+            "dog and seven",
+            "the and piano",
+            "cat and dog"
+          ],
+          "answer": 3,
+          "why": "“Cat” and “dog” appear in similar sentences, so their vectors usually end up close."
+        },
+        {
+          "text": "Where do the numbers in an embedding come from?",
+          "options": [
+            "They count the letters in the word",
+            "The model learns them in training",
+            "A person types them in",
+            "They show the word's place in the sentence"
+          ],
+          "answer": 1,
+          "why": "Training slowly changes the numbers until words used in similar ways end up with similar vectors."
+        }
+      ]
+    },
+    {
+      "id": "sine",
+      "name": "Sine and cosine",
+      "page": null,
+      "used_on": 6,
+      "needs": [],
+      "x": 270,
+      "y": 490,
+      "idea": "Sine and cosine are waves. They move smoothly between −1 and 1 and repeat forever. Cosine is the same wave as sine, shifted along.",
+      "example": "sin(0) = 0 and cos(0) = 1. Both come back to the same value every full turn.",
+      "questions": [
+        {
+          "text": "What does a sine wave do as its input keeps growing?",
+          "options": [
+            "It grows forever",
+            "It falls to 0 and stays there",
+            "It jumps at random",
+            "It repeats between −1 and 1"
+          ],
+          "answer": 3,
+          "why": "Sine is a repeating wave that never goes above 1 or below −1."
+        },
+        {
+          "text": "How is a cosine wave different from a sine wave?",
+          "options": [
+            "It is the same wave, shifted",
+            "It is always a larger wave",
+            "It does not repeat",
+            "It is never negative"
+          ],
+          "answer": 0,
+          "why": "Slide a sine wave along by a quarter turn and you get a cosine wave."
+        },
+        {
+          "text": "What are the highest and lowest values of a sine wave?",
+          "options": [
+            "It has no highest or lowest value",
+            "1 and 0",
+            "1 and −1",
+            "100 and 0"
+          ],
+          "answer": 2,
+          "why": "A sine wave moves smoothly between −1 and 1 and never leaves that range."
+        }
+      ]
+    },
+    {
+      "id": "qkv",
+      "name": "Queries, keys, values",
+      "page": 3,
+      "used_on": 3,
+      "needs": [
+        "embed"
+      ],
+      "x": 450,
+      "y": 270,
+      "idea": "Each word gets three vectors. The query says what the word is looking for. The key says what a word offers. The value is what it passes on when it is chosen.",
+      "example": "Think of a library: your search is the query, the labels on the books are the keys, and what is inside them is the values.",
+      "questions": [
+        {
+          "text": "What is a query compared with?",
+          "options": [
+            "The keys",
+            "The values",
+            "The positions",
+            "The output words"
+          ],
+          "answer": 0,
+          "why": "The query is matched against every key to see which words are relevant."
+        },
+        {
+          "text": "Once the matches are scored, what does the model mix together?",
+          "options": [
+            "The queries",
+            "The keys",
+            "The values",
+            "The scores only"
+          ],
+          "answer": 2,
+          "why": "The output is a weighted sum of the values. Better matches count for more."
+        },
+        {
+          "text": "When a word is chosen, which of its three vectors is passed on?",
+          "options": [
+            "Its value",
+            "Its key",
+            "Its query",
+            "All three added together"
+          ],
+          "answer": 0,
+          "why": "The query and the key are only used to find the match. The value is what gets passed on."
+        }
+      ]
+    },
+    {
+      "id": "position",
+      "name": "Positional encoding",
+      "page": 6,
+      "used_on": 6,
+      "needs": [
+        "sine",
+        "embed"
+      ],
+      "x": 450,
+      "y": 440,
+      "idea": "Attention on its own does not know the order of the words. So the paper adds a pattern of sine and cosine values to each embedding, and the pattern is different for every position.",
+      "example": "“Dog bites man” and “man bites dog” have the same words. The positions tell them apart.",
+      "questions": [
+        {
+          "text": "Why does the Transformer add positional encodings?",
+          "options": [
+            "To use less memory",
+            "To show the order of the words",
+            "To remove rare words",
+            "To translate each word faster"
+          ],
+          "answer": 1,
+          "why": "Without them, attention would treat the sentence as an unordered set of words."
+        },
+        {
+          "text": "What are positional encodings added to?",
+          "options": [
+            "The final words",
+            "The softmax result",
+            "The input embeddings",
+            "The training error"
+          ],
+          "answer": 2,
+          "why": "They are added to the embeddings before the first layer."
+        },
+        {
+          "text": "What goes wrong without positional encodings?",
+          "options": [
+            "The heads can't be joined",
+            "The model can't tell the order of the words",
+            "The model can't read words that are long",
+            "The scores get too large"
+          ],
+          "answer": 1,
+          "why": "Attention alone treats the words as a set, with no first or last word."
+        }
+      ]
+    },
+    {
+      "id": "attention",
+      "name": "Scaled dot-product attention",
+      "page": 4,
+      "used_on": 4,
+      "needs": [
+        "dot",
+        "softmax",
+        "qkv"
+      ],
+      "x": 630,
+      "y": 200,
+      "idea": "Score each key against the query with a dot product. Divide by √dₖ to keep the scores small. Softmax turns the scores into shares, and the shares decide how much of each value to use.",
+      "example": "Attention(Q, K, V) = softmax(QKᵀ / √dₖ) V. This is Equation 1 in the paper.",
+      "questions": [
+        {
+          "text": "How does attention decide how much each word counts?",
+          "options": [
+            "It counts how often the word appears",
+            "Every word counts the same",
+            "It turns match scores into shares",
+            "It picks the nearest word"
+          ],
+          "answer": 2,
+          "why": "Each query and key pair gets a score, and softmax turns those scores into shares."
+        },
+        {
+          "text": "Why are the scores divided by √dₖ?",
+          "options": [
+            "To put the words in order",
+            "To stop large scores from dominating",
+            "To make the shares add up to 2",
+            "To remove the values"
+          ],
+          "answer": 1,
+          "why": "With large scores, softmax gives nearly everything to one word, and the model learns slowly."
+        },
+        {
+          "text": "What does softmax do inside attention?",
+          "options": [
+            "It joins the heads together",
+            "It compares the queries with the keys",
+            "It turns the scores into shares",
+            "It adds the order of the words"
+          ],
+          "answer": 2,
+          "why": "The dot product makes the scores. Softmax then turns them into shares that add up to 1."
+        }
+      ]
+    },
+    {
+      "id": "multihead",
+      "name": "Multi-head attention",
+      "page": 4,
+      "used_on": 4,
+      "needs": [
+        "attention"
+      ],
+      "x": 810,
+      "y": 200,
+      "idea": "Instead of running attention once, the paper runs it 8 times side by side. Each run is called a head, and each can focus on something different. Their results are joined at the end.",
+      "example": "One head might link a verb to its subject while another links “it” to the noun it stands for.",
+      "questions": [
+        {
+          "text": "Why use several attention heads instead of one?",
+          "options": [
+            "Each can focus on something different",
+            "To read several papers at once",
+            "So softmax is not needed",
+            "To make every word count the same"
+          ],
+          "answer": 0,
+          "why": "Different heads can pick up different relations between words."
+        },
+        {
+          "text": "What happens to the results of the heads?",
+          "options": [
+            "Only the best is kept",
+            "They are sorted by size",
+            "They are deleted after training",
+            "They are joined and combined"
+          ],
+          "answer": 3,
+          "why": "The results are joined end to end and passed through one more learned layer."
+        },
+        {
+          "text": "8 heads look at one sentence. What does each head do?",
+          "options": [
+            "It runs its own attention over the whole sentence",
+            "It translates into its own language",
+            "It reads one eighth of the words",
+            "It checks the work of the head before it"
+          ],
+          "answer": 0,
+          "why": "All the heads look at the same sentence side by side, each in its own way."
+        }
+      ]
+    },
+    {
+      "id": "transformer",
+      "name": "Transformer",
+      "page": 3,
+      "used_on": 3,
+      "needs": [
+        "multihead",
+        "position"
+      ],
+      "x": 990,
+      "y": 300,
+      "idea": "The Transformer is the full model. An encoder reads the input and a decoder writes the output. Both are stacks of layers built around multi-head attention.",
+      "example": "To translate a sentence, the encoder reads the English and the decoder writes the German, one piece at a time.",
+      "questions": [
+        {
+          "text": "What does the Transformer use in place of recurrence?",
+          "options": [
+            "A larger dictionary",
+            "Attention",
+            "Decision trees",
+            "Grammar rules"
+          ],
+          "answer": 1,
+          "why": "The paper drops recurrence and convolution and relies on attention."
+        },
+        {
+          "text": "What are the two main parts of the Transformer in this paper?",
+          "options": [
+            "A query and a key",
+            "A sine and a cosine",
+            "A teacher and a student",
+            "An encoder and a decoder"
+          ],
+          "answer": 3,
+          "why": "The encoder reads the input and the decoder writes the output."
+        },
+        {
+          "text": "What is the job of the encoder?",
+          "options": [
+            "To count the words",
+            "To check the grammar",
+            "To write the output",
+            "To read the input"
+          ],
+          "answer": 3,
+          "why": "The encoder reads the input, and the decoder uses that to write the output."
+        }
+      ]
+    }
+  ]
+}
