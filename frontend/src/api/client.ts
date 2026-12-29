@@ -24,6 +24,7 @@ async function call<T>(path: string, options?: RequestInit): Promise<T> {
     const headers = { ...options?.headers, ...(token && { Authorization: `Bearer ${token}` }) }
     reply = await fetch(API + path, { signal: AbortSignal.timeout(120_000), ...options, headers })
   } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error
     if ((error as Error).name === 'TimeoutError') throw new Error('The server is taking too long to answer. Please try again.')
     if (!ON_THIS_LAPTOP && !navigator.onLine) throw new Error('You are offline. Check your internet connection, then try again.')
     throw new Error(ON_THIS_LAPTOP
@@ -41,16 +42,17 @@ function post<T>(path: string, body: unknown): Promise<T> {
   return call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 }
 
-export async function uploadPdf(file: File): Promise<Progress> {
+export async function uploadPdf(file: File, signal?: AbortSignal): Promise<Progress> {
   // Check here first, so nobody waits for an upload that can't work.
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw new Error(`“${file.name}” is not a PDF. Save or print it as a PDF, then choose that file.`)
   if (file.size === 0) throw new Error(`“${file.name}” is empty. Download it again, then choose the new copy.`)
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`“${file.name}” is ${Math.ceil(file.size / 1024 / 1024)} MB, and the limit is ${MAX_MB} MB. Make it smaller, or upload only the pages you need.`)
   const form = new FormData()
   form.append('file', file)
-  return call('/papers/upload', { method: 'POST', body: form })
+  return call('/papers/upload', { method: 'POST', body: form, ...(signal && { signal }) })
 }
 
+export const cancelUpload = (paper: string) => call(`/papers/${paper}/cancel`, { method: 'POST' })
 export const getProgress = (paper: string) => call<Progress>(`/papers/${paper}/status`)
 export const getBrief = (paper: string) => call<Brief>(`/papers/${paper}`)
 export const getMap = (paper: string) => call<Concept[]>(`/papers/${paper}/map`)
