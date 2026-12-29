@@ -14,10 +14,11 @@ from app.config import setting
 
 log = logging.getLogger("papertrace")
 
-# Tried in this order when the model in backend/.env is busy, or its free limit is used up. Both are free too.
+# Tried in this order when the model in backend/.env is busy, slow, or its free limit is used up. Both are free too.
 BACKUP_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 QUICK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash")  # for small jobs, where a student may be waiting
-PAUSES = (0, 5, 10)  # shorter waits before retrying, so failover to backup models/providers happens fast
+MODEL_TIMEOUT = 15  # seconds to wait on one model before moving straight to the next one
+PAUSES = (0,)  # move across all models/providers first without extra sleep
 
 # Optional free OpenAI-compatible fallback providers (no extra pip packages needed).
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -62,13 +63,14 @@ def fallback_providers() -> list[tuple[str, str, str, str]]:
     return providers
 
 
-def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, seconds=150, say=lambda message: None) -> Shape:
-    """Ask the AI and get the reply back in the given shape.
+def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, seconds=MODEL_TIMEOUT, say=lambda message: None) -> Shape:
+    """Try each configured AI model one at a time, moving to the next after 15 seconds if it fails or stalls.
 
-    Tries configured Gemini keys and models first, then optional Groq/OpenRouter fallbacks.
+    Order: Gemini keys/models -> Groq -> OpenRouter.
     say(message) tells the student what is happening.
     """
     once = types.HttpRetryOptions(attempts=1)  # don't wait for a busy model, go to the next one
+    timeout = min(seconds, MODEL_TIMEOUT)
     keys = gemini_keys()
     models = list(dict.fromkeys(models or (setting("LLM_MODEL", "gemini-4-hydrogen"), *BACKUP_MODELS)))
     fallbacks = fallback_providers()
@@ -85,9 +87,9 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
                 client = genai.Client(api_key=key, http_options=types.HttpOptions(retry_options=once))
                 for model in gemini_models:
                     if message:
-                        say("The first AI is busy, so another one is taking over")
+                        say("That model took too long or was busy, trying the next one")
                     try:
-                        reply = ask_model(client, model, shape, parts, seconds)
+                        reply = ask_model(client, model, shape, parts, timeout)
                         log.warning("%s was written by %s", shape.__name__, model)
                         return reply
                     except ValidationError as problem:
@@ -101,13 +103,13 @@ def ask_ai(shape: type[Shape], parts: list[dict], models=None, pauses=PAUSES, se
                         if message == BUSY:
                             busy.append(model)
             if not busy:
-                break  # waiting would not help (try fallbacks below instead)
+                break
             gemini_models, message = list(dict.fromkeys(busy)), BUSY
 
     for name, url, key, model in fallbacks:
         say(f"Switching to {name} backup AI")
         try:
-            reply = ask_openai_compatible(url, key, model, shape, parts, min(seconds, 90))
+            reply = ask_openai_compatible(url, key, model, shape, parts, timeout)
             log.warning("%s was written by %s (%s)", shape.__name__, name, model)
             return reply
         except ValidationError as problem:
