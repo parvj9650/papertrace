@@ -30,5 +30,5 @@ Built for **NSUT CodeSolstice 2026** (*Theme: Decode the Boring*).
 
 ### Satyajeet Singh — Full Deployment & Frontend
 - **Cloud Deployment & Infrastructure:** Deployed and configured the full production stack—Render Web Service for the FastAPI backend, Render Static Site for the React/Vite frontend, and Neon PostgreSQL for persistent cloud storage.
-- **Environment & Auth Configuration:** Managed production environment variables (`DATABASE_URL`, `FRONTEND_ORIGIN`, `VITE_API_URL`, AI keys/fallbacks) and Google OAuth origin setup, along with cold-start warm-up (`/health`) and upload timeout tuning.
+- **Environment & Auth Configuration:** Managed production environment variables (`DATABASE_URL`, `FRONTEND_ORIGIN`, `VITE_API_URL`, AI keys or fallbacks) and Google OAuth origin setup, along with cold-start warm-up (`/health`) and upload timeout tuning.
 - **Frontend UI & Polish:** Implemented and refined header navigation and UX features, including the Terms & Conditions page, toggleable Terms and Account/Sign-in controls, user icon styling, and responsive layout fixes.
