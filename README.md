@@ -3,13 +3,15 @@
 **Decode boring papers, one idea at a time.**
 
 PaperTrace is an intelligent learning assistant that helps students understand scientific research papers by identifying the concepts they need to learn first.
-
-Built for **NSUT CodeSolstice 2026**  
+ 
 *Theme: Decode the Boring*
 
 **Live Application:** [https://papertraceai.onrender.com](https://papertraceai.onrender.com)
 
 *Note: The application is hosted on a free tier. If inactive for some time, the first request may take 30–60 seconds to load.*
+
+**Final Presentation:** [PaperTrace-Final-Presentation.pptx](https://github.com/parvj9650/papertrace/blob/main/docs/PaperTrace-Final-Presentation.pptx)  
+**Team Contributions:** [CONTRIBUTION.md](https://github.com/parvj9650/papertrace/blob/main/CONTRIBUTION.md)
 
 ## Overview
 
