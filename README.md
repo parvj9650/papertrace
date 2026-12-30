@@ -210,7 +210,6 @@ python -m unittest
 
 ## Team
 
-Built for **NSUT CodeSolstice 2026** by:
 
 | Member | GitHub |
 |---|---|
